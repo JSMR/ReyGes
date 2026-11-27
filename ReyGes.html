@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Re&amp;Ges — Gestión de Propiedad Horizontal</title>
+  <!-- Tailwind CSS vía CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .fade-in { animation: fadeIn 0.25s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Scrollbar sutil */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
+
+  <!-- Contenedor de Notificaciones Toast -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Modal Genérico (Responder PQR / Confirmar Eliminación / Editar Residente) -->
+  <div id="modal-overlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+    <div id="modal-box" class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden fade-in">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="modal-title" class="font-semibold text-base">Acción</h3>
+        <button onclick="closeModal()" class="text-slate-300 hover:text-white p-1 rounded-lg transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="modal-body" class="p-6"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- PANTALLA 1: INICIO DE SESIÓN (AUTENTICACIÓN BÁSICA POR ROLES)         -->
+  <!-- ===================================================================== -->
+  <section id="login-view" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden fade-in">
+      <!-- Cabecera Marca -->
+      <div class="bg-slate-900 px-8 py-7 text-center border-b border-slate-800">
+        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 mb-3">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+          </svg>
+        </div>
+        <h1 class="text-2xl font-extrabold text-white tracking-tight">Re&amp;Ges</h1>
+        <p class="text-xs text-slate-300 mt-1">Gestión de Propiedad Horizontal · Colombia</p>
+      </div>
+
+      <!-- Formulario de Login -->
+      <div class="p-7">
+        <h2 class="text-lg font-bold text-slate-800 mb-1">Iniciar Sesión</h2>
+        <p class="text-xs text-slate-500 mb-5">Ingresa tus credenciales para acceder a la plataforma.</p>
+
+        <!-- Mensaje de Error 401 -->
+        <div id="login-error" class="hidden mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2">
+          <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span id="login-error-text">401 Unauthorized: Credenciales incorrectas.</span>
+        </div>
+
+        <form id="login-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Correo Electrónico</label>
+            <input id="login-email" type="email" required placeholder="usuario@reges.co"
+              class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Contraseña</label>
+            <input id="login-password" type="password" required placeholder="••••••••"
+              class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition" />
+          </div>
+          <button type="submit"
+            class="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-xl shadow-sm transition cursor-pointer">
+            Ingresar al Sistema
+          </button>
+        </form>
+
+        <!-- Accesos Rápidos para Sustentación -->
+        <div class="mt-6 pt-5 border-t border-slate-200">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-3 text-center">
+            Accesos Rápidos (Credenciales de Prueba)
+          </p>
+          <div class="space-y-2">
+            <button type="button" onclick="quickLogin('admin@reges.co', 'admin123')"
+              class="w-full text-left px-3.5 py-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 transition flex items-center justify-between group cursor-pointer">
+              <div>
+                <p class="text-xs font-bold text-slate-800 group-hover:text-blue-900">Administrador</p>
+                <p class="text-[11px] text-slate-500">admin@reges.co · admin123</p>
+              </div>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">ADMIN</span>
+            </button>
+
+            <button type="button" onclick="quickLogin('guarda@reges.co', 'guarda123')"
+              class="w-full text-left px-3.5 py-2.5 rounded-xl border border-slate-200 hover:border-amber-400 hover:bg-amber-50/50 transition flex items-center justify-between group cursor-pointer">
+              <div>
+                <p class="text-xs font-bold text-slate-800 group-hover:text-amber-900">Guarda de Portería</p>
+                <p class="text-[11px] text-slate-500">guarda@reges.co · guarda123</p>
+              </div>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">GUARDA</span>
+            </button>
+
+            <button type="button" onclick="quickLogin('residente@reges.co', 'res123')"
+              class="w-full text-left px-3.5 py-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 transition flex items-center justify-between group cursor-pointer">
+              <div>
+                <p class="text-xs font-bold text-slate-800 group-hover:text-emerald-900">Residente (Torre 2 - Apto 402)</p>
+                <p class="text-[11px] text-slate-500">residente@reges.co · res123</p>
+              </div>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">RESIDENTE</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- PANTALLA 2: APLICACIÓN PRINCIPAL (DASHBOARD + MÓDULOS)                -->
+  <!-- ===================================================================== -->
+  <div id="app-view" class="hidden min-h-screen flex flex-col">
+    <!-- Barra Superior -->
+    <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button id="mobile-menu-btn" onclick="toggleMobileMenu()" class="lg:hidden p-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+            </div>
+            <div>
+              <span class="font-extrabold text-base tracking-tight block leading-none">Re&amp;Ges</span>
+              <span class="text-[10px] text-slate-400 hidden sm:block">Conjunto Residencial Parque Central</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-4">
+          <button onclick="resetDemoData()" title="Restaurar datos iniciales de prueba"
+            class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            Restaurar datos
+          </button>
+
+          <div class="flex items-center gap-2.5 pl-2 border-l border-slate-700">
+            <div class="text-right hidden sm:block">
+              <p id="header-user-name" class="text-xs font-semibold text-white leading-tight">Usuario</p>
+              <span id="header-user-role" class="inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 mt-0.5">ROL</span>
+            </div>
+            <button onclick="logout()"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-300 hover:text-red-200 text-xs font-semibold transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+              <span class="hidden sm:inline">Salir</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Cuerpo Principal: Sidebar + Contenido -->
+    <div class="flex-1 max-w-7xl w-full mx-auto flex flex-col lg:flex-row">
+      <!-- Navegación Lateral -->
+      <aside id="sidebar" class="hidden lg:block lg:w-64 shrink-0 bg-white border-r border-slate-200 p-4">
+        <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Módulos del Sistema</p>
+        <nav id="nav-links" class="space-y-1"></nav>
+
+        <div class="mt-6 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <p class="text-[11px] font-bold text-slate-700">Estado del Servidor</p>
+          <div class="flex items-center gap-2 mt-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span class="text-[11px] text-slate-600">API REST Simulada · 99.9%</span>
+          </div>
+          <button onclick="resetDemoData()" class="mt-3 md:hidden w-full py-1.5 px-2.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold transition">
+            Restaurar datos de prueba
+          </button>
+        </div>
+      </aside>
+
+      <!-- Área de Contenido Dinámico -->
+      <main id="main-content" class="flex-1 p-4 sm:p-6 lg:p-8 overflow-x-hidden"></main>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LÓGICA DE LA APLICACIÓN (CAPAS: STORAGE -> SERVICE -> REST -> UI)     -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. CONFIGURACIÓN DE USUARIOS Y DATOS INICIALES (COLOMBIA)
+    // =========================================================================
+    const STORAGE_KEY = 'reges_ph_db_v1';
+
+    const USERS = [
+      { id: 1, name: 'Carolina Méndez', email: 'admin@reges.co', pass: 'admin123', role: 'ADMIN', unit: 'Oficina Administración' },
+      { id: 2, name: 'Jhonatan Ospina', email: 'guarda@reges.co', pass: 'guarda123', role: 'GUARDA', unit: 'Portería Principal' },
+      { id: 3, name: 'Andrés Felipe Gómez', email: 'residente@reges.co', pass: 'res123', role: 'RESIDENTE', unit: 'Torre 2 - Apto 402' }
+    ];
+
+    function addDays(days) {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      return d.toISOString().split('T')[0];
+    }
+
+    function getDefaultData() {
+      return {
+        pqrsd: [
+          {
+            id: 101,
+            tipo: 'Queja',
+            asunto: 'Ruido excesivo en salón social después de las 11 PM',
+            descripcion: 'El pasado sábado se presentó música a alto volumen incumpliendo el manual de convivencia.',
+            correo: 'residente@reges.co',
+            unidad: 'Torre 2 - Apto 402',
+            estado: 'EN GESTIÓN',
+            fechaCreacion: addDays(-13),
+            fechaLimite: addDays(2), // ¡VENCE EN 2 DÍAS! (Cumple requisito de alerta <= 3 días)
+            respuesta: ''
+          },
+          {
+            id: 102,
+            tipo: 'Petición',
+            asunto: 'Solicitud de paz y salvo de administración',
+            descripcion: 'Requiero certificado de paz y salvo para trámite bancario del apartamento.',
+            correo: 'laura.rojas@correo.co',
+            unidad: 'Torre 1 - Apto 305',
+            estado: 'EN GESTIÓN',
+            fechaCreacion: addDays(-3),
+            fechaLimite: addDays(12),
+            respuesta: ''
+          },
+          {
+            id: 103,
+            tipo: 'Sugerencia',
+            asunto: 'Instalar bicicletero adicional en sótano 1',
+            descripcion: 'Sería útil ampliar el espacio para bicicletas cerca del ascensor de la Torre 2.',
+            correo: 'residente@reges.co',
+            unidad: 'Torre 2 - Apto 402',
+            estado: 'CERRADA',
+            fechaCreacion: addDays(-5),
+            fechaLimite: addDays(-5),
+            respuesta: 'Respuesta automática: ¡Gracias por tu sugerencia! La tendremos en cuenta para la próxima asamblea de copropietarios.'
+          },
+          {
+            id: 104,
+            tipo: 'Denuncia',
+            asunto: 'Vehículo parqueado bloqueando salida de emergencia',
+            descripcion: 'Camioneta gris placa KLM-452 parqueada sobre zona roja frente a Torre 3.',
+            correo: 'carlos.duarte@correo.co',
+            unidad: 'Torre 3 - Apto 101',
+            estado: 'REMITIDA A ENTE DE CONTROL',
+            fechaCreacion: addDays(-1),
+            fechaLimite: addDays(-1),
+            respuesta: 'Remitida automáticamente al Comité de Convivencia y Policía de Cuadrante.'
+          }
+        ],
+        paquetes: [
+          {
+            id: 201,
+            unidad: 'Torre 2 - Apto 402',
+            empresa: 'Mercado Libre',
+            descripcion: 'Caja mediana sellada (Guía #ML-88412)',
+            fechaLlegada: addDays(0) + ' 10:15',
+            estado: 'POR ENTREGAR'
+          },
+          {
+            id: 202,
+            unidad: 'Torre 1 - Apto 305',
+            empresa: 'Servientrega',
+            descripcion: 'Sobre de manila documentos bancarios',
+            fechaLlegada: addDays(0) + ' 09:30',
+            estado: 'POR ENTREGAR'
+          },
+          {
+            id: 203,
+            unidad: 'Torre 2 - Apto 402',
+            empresa: 'Coordinadora',
+            descripcion: 'Bolsa plástica ropa deportiva',
+            fechaLlegada: addDays(-1) + ' 16:40',
+            estado: 'ENTREGADO'
+          }
+        ],
+        reservas: [
+          {
+            id: 301,
+            zona: 'Salón Social',
+            fecha: addDays(4),
+            franja: 'Tarde (2:00 PM - 6:00 PM)',
+            unidad: 'Torre 1 - Apto 305',
+            estado: 'APROBADA'
+          },
+          {
+            id: 302,
+            zona: 'Zona BBQ',
+            fecha: addDays(5),
+            franja: 'Mañana (9:00 AM - 1:00 PM)',
+            unidad: 'Torre 2 - Apto 402',
+            estado: 'PENDIENTE'
+          },
+          {
+            id: 303,
+            zona: 'Cancha Múltiple',
+            fecha: addDays(2),
+            franja: 'Noche (6:00 PM - 9:00 PM)',
+            unidad: 'Torre 3 - Apto 101',
+            estado: 'PENDIENTE'
+          }
+        ],
+        residentes: [
+          { id: 401, nombre: 'Andrés Felipe Gómez', unidad: 'Torre 2 - Apto 402', tipo: 'Propietario', correo: 'residente@reges.co', ley1581: true },
+          { id: 402, nombre: 'Laura Camila Rojas', unidad: 'Torre 1 - Apto 305', tipo: 'Arrendatario', correo: 'laura.rojas@correo.co', ley1581: true },
+          { id: 403, nombre: 'Carlos Eduardo Duarte', unidad: 'Torre 3 - Apto 101', tipo: 'Propietario', correo: 'carlos.duarte@correo.co', ley1581: true }
+        ],
+        restLogs: [
+          {
+            id: 1,
+            timestamp: new Date().toLocaleTimeString('es-CO'),
+            method: 'GET',
+            endpoint: '/api/health',
+            status: 200,
+            payload: { service: 'Re&Ges API v1.0', status: 'OK', db: 'localStorage' }
+          }
+        ]
+      };
+    }
+
+    // =========================================================================
+    // 2. CAPA DE PERSISTENCIA (LOCALSTORAGE) Y MONITOR REST
+    // =========================================================================
+    let db = loadDB();
+    let currentUser = null;
+    let activeTab = 'dashboard';
+
+    function loadDB() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const initial = getDefaultData();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+          return initial;
+        }
+        return JSON.parse(raw);
+      } catch (e) {
+        return getDefaultData();
+      }
+    }
+
+    function saveDB() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    }
+
+    function logRest(method, endpoint, status, payload) {
+      const entry = {
+        id: Date.now() + Math.floor(Math.random() * 100),
+        timestamp: new Date().toLocaleTimeString('es-CO'),
+        method,
+        endpoint,
+        status,
+        payload
+      };
+      db.restLogs.unshift(entry);
+      if (db.restLogs.length > 60) db.restLogs.pop();
+      saveDB();
+    }
+
+    function resetDemoData() {
+      db = getDefaultData();
+      saveDB();
+      logRest('POST', '/api/system/reset', 200, { message: 'Datos iniciales restaurados correctamente' });
+      showToast('Datos de prueba restaurados correctamente.', 'success');
+      renderApp();
+    }
+
+    // =========================================================================
+    // 3. UTILIDADES UI (TOASTS, MODALES, CÁLCULO DE DÍAS)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-700',
+        error: 'bg-red-600 text-white border-red-700',
+        warning: 'bg-amber-500 text-white border-amber-600',
+        info: 'bg-slate-800 text-white border-slate-900'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs font-medium flex items-center justify-between gap-3 fade-in ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${message}</span><button onclick="this.parentElement.remove()" class="opacity-75 hover:opacity-100 font-bold">✕</button>`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 4500);
+    }
+
+    function openModal(title, htmlContent) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = htmlContent;
+      const overlay = document.getElementById('modal-overlay');
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+    }
+
+    function closeModal() {
+      const overlay = document.getElementById('modal-overlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+    }
+
+    function getDaysRemaining(fechaLimiteStr) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const limit = new Date(fechaLimiteStr + 'T00:00:00');
+      const diffMs = limit - today;
+      return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+    }
+
+    function toggleMobileMenu() {
+      const sidebar = document.getElementById('sidebar');
+      sidebar.classList.toggle('hidden');
+    }
+
+    // =========================================================================
+    // 4. AUTENTICACIÓN BÁSICA POR ROLES
+    // =========================================================================
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim().toLowerCase();
+      const pass = document.getElementById('login-password').value;
+      attemptLogin(email, pass);
+    });
+
+    function quickLogin(email, pass) {
+      document.getElementById('login-email').value = email;
+      document.getElementById('login-password').value = pass;
+      attemptLogin(email, pass);
+    }
+
+    function attemptLogin(email, pass) {
+      const errBox = document.getElementById('login-error');
+      const user = USERS.find(u => u.email === email && u.pass === pass);
+
+      if (!user) {
+        logRest('POST', '/api/auth/login', 401, { error: 'Unauthorized', message: 'Credenciales inválidas', email });
+        errBox.classList.remove('hidden');
+        document.getElementById('login-error-text').textContent = '401 Unauthorized: Correo o contraseña incorrectos.';
+        showToast('401 Unauthorized: Credenciales incorrectas.', 'error');
+        return;
+      }
+
+      errBox.classList.add('hidden');
+      currentUser = user;
+      logRest('POST', '/api/auth/login', 200, { user: user.name, role: user.role, token: 'Basic ' + btoa(email + ':****') });
+
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('app-view').classList.remove('hidden');
+      document.getElementById('header-user-name').textContent = user.name;
+      document.getElementById('header-user-role').textContent = user.role;
+
+      activeTab = 'dashboard';
+      showToast(`Bienvenido, ${user.name} (${user.role})`, 'success');
+      renderApp();
+    }
+
+    function logout() {
+      logRest('POST', '/api/auth/logout', 200, { user: currentUser?.email });
+      currentUser = null;
+      document.getElementById('app-view').classList.add('hidden');
+      document.getElementById('login-view').classList.remove('hidden');
+      document.getElementById('login-form').reset();
+      showToast('Sesión cerrada correctamente.', 'info');
+    }
+
+    // =========================================================================
+    // 5. NAVEGACIÓN Y CONTROL DE PERMISOS POR ROL
+    // =========================================================================
+    const NAV_ITEMS = [
+      { id: 'dashboard', label: 'Panel Principal', roles: ['ADMIN', 'GUARDA', 'RESIDENTE'], icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
+      { id: 'pqrsd', label: 'PQRSD (BPMN)', roles: ['ADMIN', 'RESIDENTE'], icon: 'M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z' },
+      { id: 'paquetes', label: 'Correspondencia', roles: ['ADMIN', 'GUARDA', 'RESIDENTE'], icon: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4' },
+      { id: 'reservas', label: 'Zonas Comunes', roles: ['ADMIN', 'RESIDENTE'], icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
+      { id: 'residentes', label: 'Residentes (CRUD)', roles: ['ADMIN', 'GUARDA'], icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z' },
+      { id: 'monitor', label: 'Monitor REST / Pruebas', roles: ['ADMIN', 'GUARDA', 'RESIDENTE'], icon: 'M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' }
+    ];
+
+    function setTab(tabId) {
+      const item = NAV_ITEMS.find(n => n.id === tabId);
+      if (!item || !item.roles.includes(currentUser.role)) {
+        logRest('GET', `/api/${tabId}`, 403, { error: 'Forbidden', message: `El rol ${currentUser.role} no tiene permiso para este módulo.` });
+        showToast('403 Forbidden: No tienes permisos para acceder a este módulo.', 'error');
+        return;
+      }
+      activeTab = tabId;
+      // Cerrar menú en móvil tras seleccionar
+      if (window.innerWidth < 1024) {
+        document.getElementById('sidebar').classList.add('hidden');
+      }
+      renderApp();
+    }
+
+    function renderApp() {
+      if (!currentUser) return;
+      renderSidebar();
+      const main = document.getElementById('main-content');
+      if (activeTab === 'dashboard') main.innerHTML = renderDashboard();
+      else if (activeTab === 'pqrsd') main.innerHTML = renderPQRSD();
+      else if (activeTab === 'paquetes') main.innerHTML = renderPaquetes();
+      else if (activeTab === 'reservas') main.innerHTML = renderReservas();
+      else if (activeTab === 'residentes') main.innerHTML = renderResidentes();
+      else if (activeTab === 'monitor') main.innerHTML = renderMonitor();
+    }
+
+    function renderSidebar() {
+      const nav = document.getElementById('nav-links');
+      nav.innerHTML = NAV_ITEMS.filter(item => item.roles.includes(currentUser.role)).map(item => {
+        const isActive = activeTab === item.id;
+        return `
+          <button onclick="setTab('${item.id}')"
+            class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+              isActive
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }">
+            <svg class="w-4 h-4 shrink-0 ${isActive ? 'text-emerald-400' : 'text-slate-400'}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${item.icon}"/>
+            </svg>
+            <span>${item.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6. MÓDULO: PANEL PRINCIPAL (DASHBOARD)
+    // =========================================================================
+    function renderDashboard() {
+      const paquetesPend = db.paquetes.filter(p => p.estado === 'POR ENTREGAR').length;
+      const reservasPend = db.reservas.filter(r => r.estado === 'PENDIENTE').length;
+      const pqrsdEnGestion = db.pqrsd.filter(p => p.estado === 'EN GESTIÓN');
+      const alertasVencer = pqrsdEnGestion.filter(p => getDaysRemaining(p.fechaLimite) <= 3);
+
+      const alertBanner = alertasVencer.length > 0 ? `
+        <div class="mb-6 p-4 rounded-2xl bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 fade-in">
+          <div class="flex items-start gap-3">
+            <div class="p-2 rounded-xl bg-red-100 text-red-600 shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-red-900">Alerta BPMN: ${alertasVencer.length} PQRSD próxima(s) a vencer (&le; 3 días)</h3>
+              <p class="text-xs text-red-700 mt-0.5">El temporizador legal (Ley 1755 de 2015) detectó solicitudes que requieren respuesta inmediata de la administración.</p>
+            </div>
+          </div>
+          ${currentUser.role !== 'GUARDA' ? `
+            <button onclick="setTab('pqrsd')" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shrink-0 transition cursor-pointer">
+              Revisar PQRSD
+            </button>` : ''}
+        </div>
+      ` : '';
+
+      return `
+        <div class="fade-in">
+          <div class="mb-6">
+            <h1 class="text-2xl font-extrabold text-slate-900">Panel Principal</h1>
+            <p class="text-xs text-slate-500 mt-1">Resumen operativo del conjunto residencial · Sesión activa: <strong>${currentUser.name}</strong> (${currentUser.unit})</p>
+          </div>
+
+          ${alertBanner}
+
+          <!-- Tarjetas KPI -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+              <p class="text-xs font-semibold text-slate-500">Paquetes por Entregar</p>
+              <p class="text-3xl font-extrabold text-slate-900 mt-2">${paquetesPend}</p>
+              <p class="text-[11px] text-emerald-600 font-medium mt-1">En portería principal</p>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+              <p class="text-xs font-semibold text-slate-500">Reservas Pendientes</p>
+              <p class="text-3xl font-extrabold text-slate-900 mt-2">${reservasPend}</p>
+              <p class="text-[11px] text-amber-600 font-medium mt-1">Esperando aprobación</p>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+              <p class="text-xs font-semibold text-slate-500">PQRSD en Gestión</p>
+              <p class="text-3xl font-extrabold text-slate-900 mt-2">${pqrsdEnGestion.length}</p>
+              <p class="text-[11px] text-blue-600 font-medium mt-1">Peticiones, Quejas y Reclamos</p>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border ${alertasVencer.length > 0 ? 'border-red-300 bg-red-50/40' : 'border-slate-200'} shadow-xs">
+              <p class="text-xs font-semibold ${alertasVencer.length > 0 ? 'text-red-700' : 'text-slate-500'}">Alertas (&le; 3 días)</p>
+              <p class="text-3xl font-extrabold ${alertasVencer.length > 0 ? 'text-red-600' : 'text-slate-900'} mt-2">${alertasVencer.length}</p>
+              <p class="text-[11px] ${alertasVencer.length > 0 ? 'text-red-600' : 'text-slate-500'} font-medium mt-1">Temporizador de vencimiento</p>
+            </div>
+          </div>
+
+          <!-- Accesos Rápidos -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6">
+            <h2 class="text-sm font-bold text-slate-800 mb-4">Accesos Rápidos según tu Rol (${currentUser.role})</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              ${currentUser.role !== 'GUARDA' ? `
+                <button onclick="setTab('pqrsd')" class="p-4 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/40 text-left transition cursor-pointer">
+                  <p class="text-xs font-bold text-slate-800">Gestionar PQRSD</p>
+                  <p class="text-[11px] text-slate-500 mt-1">Radicar solicitudes y verificar alertas BPMN.</p>
+                </button>` : ''}
+              <button onclick="setTab('paquetes')" class="p-4 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/40 text-left transition cursor-pointer">
+                <p class="text-xs font-bold text-slate-800">Correspondencia</p>
+                <p class="text-[11px] text-slate-500 mt-1">Control de paquetes y entregas en portería.</p>
+              </button>
+              <button onclick="setTab('monitor')" class="p-4 rounded-xl border border-slate-200 hover:border-blue-500 hover:bg-blue-50/40 text-left transition cursor-pointer">
+                <p class="text-xs font-bold text-slate-800">Monitor REST / Pruebas</p>
+                <p class="text-[11px] text-slate-500 mt-1">Ver logs HTTP en tiempo real (${db.restLogs.length} eventos).</p>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. MÓDULO: PQRSD (LÓGICA DE NEGOCIO BPMN)
+    // =========================================================================
+    function renderPQRSD() {
+      const rows = db.pqrsd.map(item => {
+        const dias = getDaysRemaining(item.fechaLimite);
+        const isUrgent = item.estado === 'EN GESTIÓN' && dias <= 3;
+
+        let badgeClass = 'bg-slate-100 text-slate-700';
+        if (item.estado === 'EN GESTIÓN') badgeClass = 'bg-blue-100 text-blue-800';
+        if (item.estado === 'RESUELTA' || item.estado === 'CERRADA') badgeClass = 'bg-emerald-100 text-emerald-800';
+        if (item.estado === 'REMITIDA A ENTE DE CONTROL') badgeClass = 'bg-purple-100 text-purple-800';
+
+        return `
+          <tr class="border-t border-slate-100 hover:bg-slate-50/70">
+            <td class="px-4 py-3 text-xs font-bold text-slate-700">#${item.id}</td>
+            <td class="px-4 py-3">
+              <span class="text-xs font-bold text-slate-900 block">${item.tipo}</span>
+              <span class="text-[11px] text-slate-500">${item.unidad}</span>
+            </td>
+            <td class="px-4 py-3 max-w-xs">
+              <p class="text-xs font-semibold text-slate-800">${item.asunto}</p>
+              <p class="text-[11px] text-slate-500 truncate">${item.descripcion}</p>
+              ${item.respuesta ? `<p class="text-[11px] text-emerald-700 mt-1 font-medium">↳ ${item.respuesta}</p>` : ''}
+            </td>
+            <td class="px-4 py-3">
+              <span class="inline-block px-2.5 py-1 rounded-full text-[10px] font-bold ${badgeClass}">${item.estado}</span>
+              ${isUrgent ? `<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-red-600 text-white animate-pulse">VENCE EN ${dias <= 0 ? 'HOY' : dias + ' DÍAS'}</span>` : ''}
+            </td>
+            <td class="px-4 py-3 text-xs text-slate-600">${item.fechaLimite}</td>
+            <td class="px-4 py-3 text-right whitespace-nowrap">
+              ${currentUser.role === 'ADMIN' && item.estado === 'EN GESTIÓN' ? `
+                <button onclick="openRespondPQRModal(${item.id})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold mr-1 cursor-pointer">Responder</button>
+              ` : ''}
+              ${currentUser.role === 'ADMIN' ? `
+                <button onclick="deletePQRSD(${item.id})" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-semibold cursor-pointer">Eliminar</button>
+              ` : '<span class="text-[11px] text-slate-400">Solo lectura</span>'}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <div class="fade-in space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-extrabold text-slate-900">Gestión de PQRSD (Flujo BPMN)</h1>
+              <p class="text-xs text-slate-500 mt-1">Enrutamiento automático de Sugerencias, Denuncias y PQR con alerta legal de 3 días.</p>
+            </div>
+            <button onclick="runAlertCheck()"
+              class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              Ejecutar Verificación de Alertas
+            </button>
+          </div>
+
+          <!-- Formulario de Radicación -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+            <h2 class="text-sm font-bold text-slate-800 mb-4">Radicar Nueva Solicitud PQRSD</h2>
+            <form onsubmit="createPQRSD(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Solicitud</label>
+                <select id="pqr-tipo" required class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none">
+                  <option value="Petición">Petición (Gestión 15 días)</option>
+                  <option value="Queja">Queja (Gestión 15 días)</option>
+                  <option value="Reclamo">Reclamo (Gestión 15 días)</option>
+                  <option value="Sugerencia">Sugerencia (Cierre automático)</option>
+                  <option value="Denuncia">Denuncia (Remisión a Ente de Control)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Correo Electrónico del Residente</label>
+                <input id="pqr-correo" type="email" required value="${currentUser.email}"
+                  class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Asunto</label>
+                <input id="pqr-asunto" type="text" required placeholder="Ej. Solicitud de mantenimiento en ascensor Torre 2"
+                  class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Descripción detallada</label>
+                <textarea id="pqr-desc" rows="2" required placeholder="Describe tu solicitud..."
+                  class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none"></textarea>
+              </div>
+              <div class="md:col-span-2 flex justify-end">
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer">
+                  Radicar PQRSD
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Tabla de PQRSD -->
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
+                  <tr>
+                    <th class="px-4 py-3">Radicado</th>
+                    <th class="px-4 py-3">Tipo / Unidad</th>
+                    <th class="px-4 py-3">Detalle</th>
+                    <th class="px-4 py-3">Estado</th>
+                    <th class="px-4 py-3">Fecha Límite</th>
+                    <th class="px-4 py-3 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>${rows || '<tr><td colspan="6" class="p-6 text-center text-xs text-slate-400">No hay registros.</td></tr>'}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function createPQRSD(e) {
+      e.preventDefault();
+      const tipo = document.getElementById('pqr-tipo').value;
+      const correo = document.getElementById('pqr-correo').value.trim();
+      const asunto = document.getElementById('pqr-asunto').value.trim();
+      const descripcion = document.getElementById('pqr-desc').value.trim();
+
+      let estado = 'EN GESTIÓN';
+      let fechaLimite = addDays(15);
+      let respuesta = '';
+
+      // Lógica BPMN de compuerta exclusiva
+      if (tipo === 'Sugerencia') {
+        estado = 'CERRADA';
+        fechaLimite = addDays(0);
+        respuesta = 'Mensaje genérico automático: ¡Gracias por tu sugerencia! Ha sido registrada para mejora continua de Re&Ges.';
+      } else if (tipo === 'Denuncia') {
+        estado = 'REMITIDA A ENTE DE CONTROL';
+        fechaLimite = addDays(0);
+        respuesta = 'Remitida automáticamente al Comité de Convivencia y Policía de Cuadrante.';
+      }
+
+      const newPqr = {
+        id: Math.floor(100 + Math.random() * 900),
+        tipo, asunto, descripcion, correo,
+        unidad: currentUser.unit,
+        estado,
+        fechaCreacion: addDays(0),
+        fechaLimite,
+        respuesta
+      };
+
+      db.pqrsd.unshift(newPqr);
+      saveDB();
+      logRest('POST', '/api/pqrsd', 201, newPqr);
+
+      if (tipo === 'Sugerencia') {
+        showToast('Sugerencia CERRADA automáticamente. Se envió mensaje genérico de agradecimiento.', 'success');
+      } else if (tipo === 'Denuncia') {
+        showToast('Denuncia REMITIDA automáticamente a Entes de Control (Comité / Policía).', 'warning');
+      } else {
+        showToast(`${tipo} #${newPqr.id} radicada EN GESTIÓN (Plazo: 15 días).`, 'success');
+      }
+      renderApp();
+    }
+
+    function runAlertCheck() {
+      const urgentes = db.pqrsd.filter(p => p.estado === 'EN GESTIÓN' && getDaysRemaining(p.fechaLimite) <= 3);
+      logRest('POST', '/api/pqrsd/alerts/check', 200, {
+        checked: db.pqrsd.length,
+        alertsTriggered: urgentes.length,
+        ids: urgentes.map(u => u.id)
+      });
+
+      if (urgentes.length > 0) {
+        showToast(`Alerta enviada a Atención al Cliente: ${urgentes.length} PQR(s) próxima(s) a vencer (IDs: ${urgentes.map(u => '#' + u.id).join(', ')}).`, 'warning');
+      } else {
+        showToast('Verificación completada: No hay PQR próximas a vencer.', 'info');
+      }
+    }
+
+    function openRespondPQRModal(id) {
+      const item = db.pqrsd.find(p => p.id === id);
+      if (!item) return;
+      openModal(`Responder PQR #${id}`, `
+        <p class="text-xs text-slate-600 mb-3"><strong>Asunto:</strong> ${item.asunto}<br/><strong>Correo destino:</strong> ${item.correo}</p>
+        <form onsubmit="submitPQRResponse(event, ${id})" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Respuesta Oficial de Administración</label>
+            <textarea id="modal-pqr-resp" rows="3" required placeholder="Escribe la solución o respuesta..."
+              class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none"></textarea>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer">Cancelar</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Enviar Respuesta y Resolver</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitPQRResponse(e, id) {
+      e.preventDefault();
+      const resp = document.getElementById('modal-pqr-resp').value.trim();
+      const item = db.pqrsd.find(p => p.id === id);
+      if (!item) return;
+      item.estado = 'RESUELTA';
+      item.respuesta = resp;
+      saveDB();
+      logRest('PUT', `/api/pqrsd/${id}/responder`, 200, { id, estado: 'RESUELTA', emailSentTo: item.correo });
+      closeModal();
+      showToast(`PQR #${id} RESUELTA. Correo enviado automáticamente a ${item.correo}.`, 'success');
+      renderApp();
+    }
+
+    function deletePQRSD(id) {
+      db.pqrsd = db.pqrsd.filter(p => p.id !== id);
+      saveDB();
+      logRest('DELETE', `/api/pqrsd/${id}`, 200, { deletedId: id });
+      showToast(`Registro PQRSD #${id} eliminado.`, 'info');
+      renderApp();
+    }
+
+    // =========================================================================
+    // 8. MÓDULO: CORRESPONDENCIA / PAQUETES (PORTERÍA)
+    // =========================================================================
+    function renderPaquetes() {
+      const canRegister = currentUser.role === 'ADMIN' || currentUser.role === 'GUARDA';
+      const list = currentUser.role === 'RESIDENTE'
+        ? db.paquetes.filter(p => p.unidad === currentUser.unit)
+        : db.paquetes;
+
+      const rows = list.map(p => `
+        <tr class="border-t border-slate-100 hover:bg-slate-50/70">
+          <td class="px-4 py-3 text-xs font-bold text-slate-800">${p.unidad}</td>
+          <td class="px-4 py-3 text-xs font-semibold text-blue-900">${p.empresa}</td>
+          <td class="px-4 py-3 text-xs text-slate-600">${p.descripcion}</td>
+          <td class="px-4 py-3 text-xs text-slate-500">${p.fechaLlegada}</td>
+          <td class="px-4 py-3">
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${p.estado === 'ENTREGADO' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+              ${p.estado}
+            </span>
+          </td>
+          <td class="px-4 py-3 text-right whitespace-nowrap">
+            ${canRegister && p.estado === 'POR ENTREGAR' ? `
+              <button onclick="markPackageDelivered(${p.id})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold mr-1 cursor-pointer">Marcar Entregado</button>
+            ` : ''}
+            ${canRegister ? `
+              <button onclick="deletePackage(${p.id})" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-semibold cursor-pointer">Eliminar</button>
+            ` : '<span class="text-[11px] text-slate-400">—</span>'}
+          </td>
+        </tr>
+      `).join('');
+
+      return `
+        <div class="fade-in space-y-6">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-900">Correspondencia y Paquetes</h1>
+            <p class="text-xs text-slate-500 mt-1">Registro ágil en portería con notificación automática al residente.</p>
+          </div>
+
+          ${canRegister ? `
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+              <h2 class="text-sm font-bold text-slate-800 mb-4">Registrar Llegada de Paquete</h2>
+              <form onsubmit="createPackage(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Torre / Apartamento</label>
+                  <input id="pkg-unidad" type="text" required placeholder="Ej. Torre 2 - Apto 402"
+                    class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Empresa de Mensajería</label>
+                  <select id="pkg-empresa" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none">
+                    <option>Servientrega</option>
+                    <option>Coordinadora</option>
+                    <option>Mercado Libre</option>
+                    <option>Interrapidísimo</option>
+                    <option>Envía</option>
+                    <option>Domicilio / Otro</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Descripción</label>
+                  <input id="pkg-desc" type="text" required placeholder="Ej. Caja pequeña / Sobre"
+                    class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none" />
+                </div>
+                <div class="sm:col-span-3 flex justify-end">
+                  <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer">
+                    Registrar y Notificar Residente
+                  </button>
+                </div>
+              </form>
+            </div>
+          ` : ''}
+
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
+                  <tr>
+                    <th class="px-4 py-3">Unidad</th>
+                    <th class="px-4 py-3">Mensajería</th>
+                    <th class="px-4 py-3">Descripción</th>
+                    <th class="px-4 py-3">Llegada</th>
+                    <th class="px-4 py-3">Estado</th>
+                    <th class="px-4 py-3 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>${rows || '<tr><td colspan="6" class="p-6 text-center text-xs text-slate-400">No hay paquetes registrados.</td></tr>'}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function createPackage(e) {
+      e.preventDefault();
+      const now = new Date();
+      const pkg = {
+        id: Math.floor(200 + Math.random() * 799),
+        unidad: document.getElementById('pkg-unidad').value.trim(),
+        empresa: document.getElementById('pkg-empresa').value,
+        descripcion: document.getElementById('pkg-desc').value.trim(),
+        fechaLlegada: `${addDays(0)} ${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`,
+        estado: 'POR ENTREGAR'
+      };
+      db.paquetes.unshift(pkg);
+      saveDB();
+      logRest('POST', '/api/paquetes', 201, { ...pkg, notification: `SMS/Email enviado a ${pkg.unidad}` });
+      showToast(`Paquete registrado. Notificación enviada automáticamente a ${pkg.unidad}.`, 'success');
+      renderApp();
+    }
+
+    function markPackageDelivered(id) {
+      const pkg = db.paquetes.find(p => p.id === id);
+      if (!pkg) return;
+      pkg.estado = 'ENTREGADO';
+      saveDB();
+      logRest('PATCH', `/api/paquetes/${id}/entregar`, 200, { id, estado: 'ENTREGADO' });
+      showToast(`Paquete #${id} marcado como ENTREGADO.`, 'success');
+      renderApp();
+    }
+
+    function deletePackage(id) {
+      db.paquetes = db.paquetes.filter(p => p.id !== id);
+      saveDB();
+      logRest('DELETE', `/api/paquetes/${id}`, 200, { deletedId: id });
+      showToast(`Paquete #${id} eliminado.`, 'info');
+      renderApp();
+    }
+
+    // =========================================================================
+    // 9. MÓDULO: ZONAS COMUNES (RESERVAS + VALIDACIÓN DE CONFLICTO 400)
+    // =========================================================================
+    function renderReservas() {
+      const rows = db.reservas.map(r => {
+        let badge = 'bg-amber-100 text-amber-800';
+        if (r.estado === 'APROBADA') badge = 'bg-emerald-100 text-emerald-800';
+        if (r.estado === 'RECHAZADA') badge = 'bg-red-100 text-red-800';
+
+        return `
+          <tr class="border-t border-slate-100 hover:bg-slate-50/70">
+            <td class="px-4 py-3 text-xs font-bold text-slate-900">${r.zona}</td>
+            <td class="px-4 py-3 text-xs text-slate-700">${r.fecha}</td>
+            <td class="px-4 py-3 text-xs text-slate-600">${r.franja}</td>
+            <td class="px-4 py-3 text-xs font-medium text-slate-700">${r.unidad}</td>
+            <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${badge}">${r.estado}</span></td>
+            <td class="px-4 py-3 text-right whitespace-nowrap">
+              ${currentUser.role === 'ADMIN' && r.estado === 'PENDIENTE' ? `
+                <button onclick="updateReservaStatus(${r.id}, 'APROBADA')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold mr-1 cursor-pointer">Aprobar</button>
+                <button onclick="updateReservaStatus(${r.id}, 'RECHAZADA')" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-semibold cursor-pointer">Rechazar</button>
+              ` : '<span class="text-[11px] text-slate-400">—</span>'}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <div class="fade-in space-y-6">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-900">Reservas de Zonas Comunes</h1>
+            <p class="text-xs text-slate-500 mt-1">Validación automática de cruces de horario (retorna 400 Bad Request si ya está aprobada).</p>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+            <h2 class="text-sm font-bold text-slate-800 mb-4">Solicitar Nueva Reserva</h2>
+            <form onsubmit="createReserva(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Zona Común</label>
+                <select id="res-zona" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none">
+                  <option>Salón Social</option>
+                  <option>Zona BBQ</option>
+                  <option>Cancha Múltiple</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha</label>
+                <input id="res-fecha" type="date" required value="${addDays(4)}"
+                  class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Franja Horaria</label>
+                <select id="res-franja" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none">
+                  <option>Mañana (9:00 AM - 1:00 PM)</option>
+                  <option>Tarde (2:00 PM - 6:00 PM)</option>
+                  <option>Noche (6:00 PM - 9:00 PM)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Torre / Apto</label>
+                <input id="res-unidad" type="text" required value="${currentUser.unit}"
+                  class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+              <div class="sm:col-span-2 lg:col-span-4 flex justify-end">
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer">
+                  Solicitar Reserva
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
+                  <tr>
+                    <th class="px-4 py-3">Zona</th>
+                    <th class="px-4 py-3">Fecha</th>
+                    <th class="px-4 py-3">Franja Horaria</th>
+                    <th class="px-4 py-3">Unidad</th>
+                    <th class="px-4 py-3">Estado</th>
+                    <th class="px-4 py-3 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function createReserva(e) {
+      e.preventDefault();
+      const zona = document.getElementById('res-zona').value;
+      const fecha = document.getElementById('res-fecha').value;
+      const franja = document.getElementById('res-franja').value;
+      const unidad = document.getElementById('res-unidad').value.trim();
+
+      // Regla de negocio: Validar conflicto con reserva APROBADA
+      const conflict = db.reservas.find(r => r.zona === zona && r.fecha === fecha && r.franja === franja && r.estado === 'APROBADA');
+      if (conflict) {
+        logRest('POST', '/api/reservas', 400, {
+          error: 'Bad Request',
+          message: 'Conflicto de horario, la zona ya está reservada',
+          zona, fecha, franja
+        });
+        showToast('400 Bad Request: Conflicto de horario, la zona ya está reservada.', 'error');
+        return;
+      }
+
+      const nueva = { id: Math.floor(300 + Math.random() * 699), zona, fecha, franja, unidad, estado: 'PENDIENTE' };
+      db.reservas.unshift(nueva);
+      saveDB();
+      logRest('POST', '/api/reservas', 201, nueva);
+      showToast('Reserva solicitada correctamente (Estado: PENDIENTE).', 'success');
+      renderApp();
+    }
+
+    function updateReservaStatus(id, newStatus) {
+      const r = db.reservas.find(item => item.id === id);
+      if (!r) return;
+      if (newStatus === 'APROBADA') {
+        const conflict = db.reservas.find(x => x.id !== id && x.zona === r.zona && x.fecha === r.fecha && x.franja === r.franja && x.estado === 'APROBADA');
+        if (conflict) {
+          logRest('PUT', `/api/reservas/${id}`, 400, { error: 'Bad Request', message: 'Ya existe otra reserva aprobada en ese horario' });
+          showToast('400 Bad Request: Ya existe otra reserva aprobada en ese horario.', 'error');
+          return;
+        }
+      }
+      r.estado = newStatus;
+      saveDB();
+      logRest('PUT', `/api/reservas/${id}`, 200, { id, estado: newStatus });
+      showToast(`Reserva #${id} actualizada a ${newStatus}.`, 'success');
+      renderApp();
+    }
+
+    // =========================================================================
+    // 10. MÓDULO: RESIDENTES (CRUD + LEY 1581 DE 2012)
+    // =========================================================================
+    function renderResidentes() {
+      const isAdmin = currentUser.role === 'ADMIN';
+      const rows = db.residentes.map(res => `
+        <tr class="border-t border-slate-100 hover:bg-slate-50/70">
+          <td class="px-4 py-3 text-xs font-bold text-slate-900">${res.nombre}</td>
+          <td class="px-4 py-3 text-xs text-slate-700">${res.unidad}</td>
+          <td class="px-4 py-3">
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${res.tipo === 'Propietario' ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-700'}">${res.tipo}</span>
+          </td>
+          <td class="px-4 py-3 text-xs text-slate-600">${res.correo}</td>
+          <td class="px-4 py-3 text-xs text-emerald-700 font-semibold">✓ Ley 1581</td>
+          <td class="px-4 py-3 text-right whitespace-nowrap">
+            ${isAdmin ? `
+              <button onclick="openEditResidenteModal(${res.id})" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold mr-1 cursor-pointer">Editar</button>
+              <button onclick="deleteResidente(${res.id})" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-semibold cursor-pointer">Eliminar</button>
+            ` : '<span class="text-[11px] text-slate-400">Solo consulta</span>'}
+          </td>
+        </tr>
+      `).join('');
+
+      return `
+        <div class="fade-in space-y-6">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-900">Directorio de Residentes (CRUD)</h1>
+            <p class="text-xs text-slate-500 mt-1">Gestión de propietarios y arrendatarios en cumplimiento de la Ley 1581 de 2012 (Colombia).</p>
+          </div>
+
+          ${isAdmin ? `
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+              <h2 class="text-sm font-bold text-slate-800 mb-4">Registrar Nuevo Residente</h2>
+              <form onsubmit="createResidente(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre Completo</label>
+                  <input id="usr-nombre" type="text" required placeholder="Ej. María Fernanda Ortiz"
+                    class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Torre / Apartamento</label>
+                  <input id="usr-unidad" type="text" required placeholder="Ej. Torre 2 - Apto 501"
+                    class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Tipo</label>
+                  <select id="usr-tipo" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none">
+                    <option>Propietario</option>
+                    <option>Arrendatario</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Correo Electrónico</label>
+                  <input id="usr-correo" type="email" required placeholder="residente@correo.co"
+                    class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none" />
+                </div>
+                <div class="sm:col-span-2 lg:col-span-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                  <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input id="usr-ley1581" type="checkbox" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500" />
+                    <span>Autorizo el tratamiento de datos personales según la <strong>Ley 1581 de 2012</strong> (Colombia).</span>
+                  </label>
+                  <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer shrink-0">
+                    Guardar Residente
+                  </button>
+                </div>
+              </form>
+            </div>
+          ` : ''}
+
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
+                  <tr>
+                    <th class="px-4 py-3">Nombre</th>
+                    <th class="px-4 py-3">Unidad</th>
+                    <th class="px-4 py-3">Tipo</th>
+                    <th class="px-4 py-3">Correo</th>
+                    <th class="px-4 py-3">Habeas Data</th>
+                    <th class="px-4 py-3 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function createResidente(e) {
+      e.preventDefault();
+      const ley1581 = document.getElementById('usr-ley1581').checked;
+      if (!ley1581) {
+        logRest('POST', '/api/residentes', 400, { error: 'Bad Request', message: 'Debe aceptar la Ley 1581 de 2012 de Protección de Datos.' });
+        showToast('400 Bad Request: Debes aceptar la Ley 1581 de 2012 para registrar el residente.', 'error');
+        return;
+      }
+      const nuevo = {
+        id: Math.floor(400 + Math.random() * 599),
+        nombre: document.getElementById('usr-nombre').value.trim(),
+        unidad: document.getElementById('usr-unidad').value.trim(),
+        tipo: document.getElementById('usr-tipo').value,
+        correo: document.getElementById('usr-correo').value.trim(),
+        ley1581: true
+      };
+      db.residentes.unshift(nuevo);
+      saveDB();
+      logRest('POST', '/api/residentes', 201, nuevo);
+      showToast(`Residente ${nuevo.nombre} registrado correctamente.`, 'success');
+      renderApp();
+    }
+
+    function openEditResidenteModal(id) {
+      const res = db.residentes.find(r => r.id === id);
+      if (!res) return;
+      openModal(`Editar Residente #${id}`, `
+        <form onsubmit="submitEditResidente(event, ${id})" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre Completo</label>
+            <input id="edit-nombre" type="text" required value="${res.nombre}" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Torre / Apartamento</label>
+            <input id="edit-unidad" type="text" required value="${res.unidad}" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tipo</label>
+            <select id="edit-tipo" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none">
+              <option ${res.tipo === 'Propietario' ? 'selected' : ''}>Propietario</option>
+              <option ${res.tipo === 'Arrendatario' ? 'selected' : ''}>Arrendatario</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Correo</label>
+            <input id="edit-correo" type="email" required value="${res.correo}" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer">Cancelar</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Guardar Cambios</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitEditResidente(e, id) {
+      e.preventDefault();
+      const res = db.residentes.find(r => r.id === id);
+      if (!res) return;
+      res.nombre = document.getElementById('edit-nombre').value.trim();
+      res.unidad = document.getElementById('edit-unidad').value.trim();
+      res.tipo = document.getElementById('edit-tipo').value;
+      res.correo = document.getElementById('edit-correo').value.trim();
+      saveDB();
+      logRest('PUT', `/api/residentes/${id}`, 200, res);
+      closeModal();
+      showToast('Residente actualizado correctamente.', 'success');
+      renderApp();
+    }
+
+    function deleteResidente(id) {
+      db.residentes = db.residentes.filter(r => r.id !== id);
+      saveDB();
+      logRest('DELETE', `/api/residentes/${id}`, 200, { deletedId: id });
+      showToast(`Residente #${id} eliminado.`, 'info');
+      renderApp();
+    }
+
+    // =========================================================================
+    // 11. MÓDULO: MONITOR REST / PRUEBAS DE INTEGRACIÓN
+    // =========================================================================
+    function renderMonitor() {
+      const methodColor = (m) => ({
+        GET: 'bg-blue-100 text-blue-800',
+        POST: 'bg-emerald-100 text-emerald-800',
+        PUT: 'bg-amber-100 text-amber-800',
+        PATCH: 'bg-purple-100 text-purple-800',
+        DELETE: 'bg-red-100 text-red-800'
+      }[m] || 'bg-slate-100 text-slate-800');
+
+      const statusColor = (s) => s >= 400 ? 'text-red-400' : 'text-emerald-400';
+
+      const logsHtml = db.restLogs.map(log => `
+        <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800 font-mono text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded font-bold text-[10px] ${methodColor(log.method)}">${log.method}</span>
+              <span class="text-slate-100 font-semibold">${log.endpoint}</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="font-bold ${statusColor(log.status)}">HTTP ${log.status}</span>
+              <span class="text-slate-500 text-[11px]">${log.timestamp}</span>
+            </div>
+          </div>
+          <pre class="text-[11px] text-slate-300 bg-slate-950/70 p-2.5 rounded-lg overflow-x-auto">${JSON.stringify(log.payload, null, 2)}</pre>
+        </div>
+      `).join('');
+
+      return `
+        <div class="fade-in space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-extrabold text-slate-900">Monitor REST / Pruebas de Integración</h1>
+              <p class="text-xs text-slate-500 mt-1">Registro en tiempo real de peticiones HTTP, códigos de estado y respuestas JSON.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="simulate403Test()" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold cursor-pointer">
+                Simular Error 403
+              </button>
+              <button onclick="clearRestLogs()" class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold cursor-pointer">
+                Limpiar Logs
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            ${logsHtml || '<p class="text-xs text-slate-400 text-center py-8">No hay registros en el monitor.</p>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function simulate403Test() {
+      logRest('DELETE', '/api/admin/config', 403, { error: 'Forbidden', message: 'Permisos insuficientes para esta operación.' });
+      showToast('Prueba registrada: HTTP 403 Forbidden en el Monitor REST.', 'warning');
+      renderApp();
+    }
+
+    function clearRestLogs() {
+      db.restLogs = [];
+      saveDB();
+      renderApp();
+    }
+  </script>
+</body>
+</html>
